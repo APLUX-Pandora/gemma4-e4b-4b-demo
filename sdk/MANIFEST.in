@@ -1,0 +1,9 @@
+include README.md
+include PYTHON_API.md
+include RUNTIME_API.md
+include NOTICE
+include SHA256SUMS
+recursive-include include *
+recursive-include lib *
+recursive-include wheels *.whl
+recursive-include LICENSES *

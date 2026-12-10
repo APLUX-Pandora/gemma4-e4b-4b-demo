@@ -1,0 +1,13 @@
+Pandora Gemma4-E4B-4B Demo
+Copyright (c) APLUX.
+
+This distribution includes:
+- Gemma4-E4B-4B adaptations based on google/gemma-4-E4B-it (Apache-2.0; see LICENSES/Apache-2.0.txt)
+- Qualcomm QNN Runtime libraries (see lib/qnn248/QNN_NOTICE.txt)
+- pandora-runtime and pandora-openai wheels (Apache-2.0; see LICENSES/Apache-2.0.txt)
+- OpenSSL (statically linked; Apache-2.0; see LICENSES/Apache-2.0.txt)
+- nlohmann/json, Copyright (c) 2013-2025 Niels Lohmann (MIT; see LICENSES/MIT-nlohmann-json.txt)
+- Hugging Face tokenizers / tokenizers-cpp (Apache-2.0; see LICENSES/Apache-2.0.txt)
+- stb_image, Copyright (c) 2017 Sean Barrett (MIT / Public Domain; see LICENSES/MIT-stb-image.txt)
+- dr_libs (dr_wav, dr_flac, dr_mp3), David Reid (MIT-0 / Public Domain; statically linked; see LICENSES/dr_libs-LICENSE)
+- FFmpeg (libavformat, libavcodec, libswscale, libavutil), dynamically linked system libraries (LGPL-2.1-or-later)
