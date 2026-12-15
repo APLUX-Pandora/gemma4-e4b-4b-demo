@@ -1,6 +1,6 @@
 # OpenAI API
 
-Chat with Gemma4-E4B-4B from any OpenAI client with streaming, thinking mode, image/audio/video understanding, persistent multi-turn conversations, single-instance concurrency, and explicit KV context reset.
+Chat with Gemma4-E4B-4B from any OpenAI client with streaming, thinking mode, native tool calling, structured output, image/audio/video understanding, persistent multi-turn conversations, single-instance concurrency, and explicit KV context reset.
 The same server also shows the Web page.
 
 ## Quick start
@@ -44,9 +44,10 @@ Run them the same way as `01_text_chat.py`.
 | [python/04_video_chat.py](examples/python/04_video_chat.py) | Video understanding and `[start_s, end_s]` slicing with `video_options` and `timings` |
 | [python/05_multi_turn.py](examples/python/05_multi_turn.py) | Multi-turn `conversation`, `previous_response_id` chaining, `/context`, and `/reset` |
 | [python/06_concurrency.py](examples/python/06_concurrency.py) | Concurrent multi-client text and video conversations (start server with `--max-concurrency 2`) |
+| [python/07_tool_calling.py](examples/python/07_tool_calling.py) | Native two-turn tool calling (`tools` / `tool_choice`) and JSON Schema structured output (`response_format`) |
 | [curl/text_chat.sh](examples/curl/text_chat.sh) | Text with curl |
 
-Recommended sampling parameters:
+Omitting sampling fields defaults to greedy decoding with unlimited output length. Recommended sampling parameters (from `models.json` `recommended_generation`, sourced from `google/gemma-4-E4B-it` `generation_config.json` and `README.md`):
 
 | Mode | `temperature` | `top_p` | `top_k` |
 | --- | --- | --- | --- |
@@ -95,7 +96,7 @@ python openai/examples/python/01_text_chat.py
 
 ## Limits
 
-- Context window: 8192 tokens (text, image, local video, and up to 30 s audio input; speech output and tool calling are not supported).
+- Context window: 8192 tokens (text, image, local video, and up to 30 s audio input; native tool calling and JSON Schema structured output are supported; speech output is not supported).
 - Supported `video_options` keys (`mode="frames"`): `sampling` (`"fps"` / `"uniform"` / `"keyframes"`, default `"fps"`), `fps` (`0.1..10.0`, default `1.0`), `max_frames` (`1..32`, default `16`), `min_frames` (`1..32`, default `2`), `start_s` (`>= 0`), `end_s` (`> start_s`). Cross-mode or unsupported keys return HTTP `400` (`unsupported_parameter`). When `timings: true` is passed, `timings.video_preprocess_ms` reports native video decode/preprocessing latency.
 - Default concurrency is 1 (`--max-concurrency N` enables K-way concurrent streaming); up to 16 queued requests wait in order for 300 s.
 

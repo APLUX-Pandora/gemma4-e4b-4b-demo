@@ -122,7 +122,7 @@ System prompt: `instructions` (or a leading `system`/`developer` item) on the fi
 
 Over the context: 400 `context_length_exceeded`, or with `truncation: auto` the oldest whole turns are left out. An answer that reaches the end of the context ends as `incomplete` / `max_output_tokens`. The Web page never drops or rewrites anything: a full conversation stays readable and asks for a new chat.
 
-The Web page sends the Demo's recommended values (`web.generation`, `web.voice_generation`) with the changes made in its parameters panel: temperature, top_p, top_k, repetition_penalty, presence_penalty, frequency_penalty and seed, as far as the model declares them; an emptied field is not sent. The changes are remembered per model in that browser, for text and voice; in Voice Mode they act on the text part only. Voice Mode has its own limit, `WebConfig(voice_max_tokens=N)` (default none): it limits the text of the reply, and the speech of that text is finished. A `max_output_tokens` limit that is longer than the room is cut to the room (`count_tokens`).
+The Web page sends the Demo's recommended values (`web.generation`, `web.generation_presets`, `web.voice_generation`) with the changes made in its parameters panel: temperature, top_p, top_k, repetition_penalty, presence_penalty, frequency_penalty and seed, as far as the model declares them; an emptied field is not sent. When a Demo supplies optional presets in `WebConfig` (`text_generation`, `audio_generation`, `thinking_generation`, `text_thinking_generation`, `audio_thinking_generation`), the Web page dynamically switches the active preset by session-level input modality (pure text vs. audio vs. image/video in the active context or composer; reset on New Chat / Reset Context) and the Thinking toggle, while keeping any user-edited fields in the parameters panel intact until Reset. The changes are remembered per model in that browser, for text and voice; in Voice Mode they act on the text part only. Voice Mode has its own limit, `WebConfig(voice_max_tokens=N)` (default none): it limits the text of the reply, and the speech of that text is finished. A `max_output_tokens` limit that is longer than the room is cut to the room (`count_tokens`).
 
 Saving: nothing is written to disk unless the request asks for it, with `store: true`, a `conversation`, or a
 `previous_response_id` (chat/completions never saves). A saved conversation keeps its text, media and, when the model
@@ -227,7 +227,7 @@ Response:
 
 ### `timings`
 
-`{"queue_ms", "ttft_ms", "prefill_tokens", "prefill_tokens_per_second", "decode_tokens", "decode_tokens_per_second", "video_preprocess_ms", "vision_ms", "audio_ms", "cached_tokens", "total_ms", "http_overhead_ms"}`.
+`{"queue_ms", "ttft_ms", "prefill_tokens", "prefill_tokens_per_second", "decode_tokens", "decode_tokens_per_second", "vision_ms", "audio_ms", "cached_tokens", "total_ms", "http_overhead_ms"}`.
 Values come from the SDK `statistics` (timed natively by the SDK; prefill tokens round up to 128); unavailable values are `null`.
 
 ## Health and queue
@@ -237,7 +237,7 @@ Values come from the SDK `statistics` (timed natively by the SDK; prefill tokens
 Queue and concurrency: aligned with `model.max_concurrency` (default `1`; `K > 1` when the model supports it and the server is started with `--max-concurrency K`). Up to `K` independent requests run concurrently (interleaved streaming); requests targeting the same `conversation` serialize in FIFO order; excess requests wait FIFO (default depth 16, beyond → 429 `queue_full`; wait timeout 300 s → 503 `queue_timeout`). Active conversations share a `K`-slot LRU hot KV pool, transparently spilling to and reloading from disk snapshots beyond `K`. A client that disconnects while waiting leaves the queue.
 
 
-## Video Inputs & `video_options`
+## Video Inputs & `video_options` (v0.8.0)
 
 Models declaring `"video"` in `capabilities.inputs` and a `capabilities.video_preprocessing` schema accept video files via:
 

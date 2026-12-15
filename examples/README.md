@@ -10,6 +10,7 @@
 | [python/04_video_chat.py](python/04_video_chat.py) | Local video understanding with `inspect_video`, `preprocess_video`, `count_tokens`, and `video_options` slicing |
 | [python/05_multi_turn.py](python/05_multi_turn.py) | Multi-turn `DynamicCache` reuse, disk snapshot save/load, context budget `query()`, and `cache.reset()` |
 | [python/06_concurrency.py](python/06_concurrency.py) | Single-instance multi-stream concurrency (`max_concurrency=2`) for text and video with isolated caches |
+| [python/07_tool_calling.py](python/07_tool_calling.py) | Native two-turn tool calling (`tools`, `tool_choice`, `DynamicCache` KV reuse) and JSON Schema structured output (`response_format`) |
 
 ## Before you run
 
@@ -131,4 +132,29 @@ Output:
 === Concurrent video sessions ===
 [Clip-FirstHalf] Turn 2: The two colors I just saw in the clip are red and blue.
 [Clip-SecondHalf] Turn 2: The two colors I just saw in the clip are green and yellow.
+```
+
+### 07_tool_calling.py
+
+Native two-turn tool calling (`tools`, `tool_choice="auto"`, `role="tool"` with `DynamicCache` KV cache reuse) and grammar-constrained JSON Schema structured output (`response_format`).
+
+```bash
+python examples/python/07_tool_calling.py
+```
+
+Output:
+
+```text
+Capabilities: {'tools': True, 'parallel_tool_calls': True, 'tool_format': 'gemma4', 'response_format': ['text', 'json_object', 'json_schema']}
+
+[Turn 1] finish_reason=tool_calls tool_calls=[{'arguments': '{"city":"Tokyo","unit":"celsius"}', 'id': 'call_90a1b2c30001', 'name': 'get_weather'}]
+[Turn 2] cached_tokens=129 finish_reason=stop
+[Turn 2] answer: The current weather in Tokyo is 22 degrees Celsius and it is sunny.
+
+[Structured Output] finish_reason=stop
+{
+  "city": "Tokyo",
+  "country": "Japan",
+  "population_millions": 14.0
+}
 ```

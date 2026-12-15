@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import ctypes
-from dataclasses import dataclass
 import json
 import os
 import threading
 import time
-from pathlib import Path
 from collections.abc import Iterator, Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Optional
 
 from ._native import (
@@ -17,9 +17,9 @@ from ._native import (
     BackendError,
     BusyError,
     ClosedError,
+    Gemma4Error,
     InputError,
     InternalError,
-    Gemma4Error,
     ResourceError,
     UnsupportedFeatureError,
     get_lib,
@@ -29,7 +29,7 @@ from ._native import (
 )
 from ._runtime import CpuOptions, QnnOptions, Runtime, RuntimeNativeError
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 __all__ = [
     "__version__",
@@ -62,6 +62,7 @@ class GenerationResult:
     audio: None
     finish_reason: str
     statistics: dict[str, Any]
+    tool_calls: list[dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -72,6 +73,7 @@ class GenerationUpdate:
     text: str
     thinking: str
     finish_reason: Optional[str]
+    tool_call_deltas: list[dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -308,6 +310,7 @@ class _GenerationStream:
                     audio=None,
                     finish_reason=res_d.get("finish_reason", "stop"),
                     statistics=dict(res_d.get("statistics", {})),
+                    tool_calls=list(res_d.get("tool_calls", [])),
                 )
                 yield GenerationUpdate(
                     delta="",
@@ -316,6 +319,7 @@ class _GenerationStream:
                     text=self._result.text,
                     thinking=self._result.thinking,
                     finish_reason=self._result.finish_reason,
+                    tool_call_deltas=[],
                 )
             else:
                 yield GenerationUpdate(
@@ -325,6 +329,7 @@ class _GenerationStream:
                     text=evt.get("text", ""),
                     thinking=evt.get("thinking", ""),
                     finish_reason=None,
+                    tool_call_deltas=list(evt.get("tool_call_deltas", [])),
                 )
 
     def close(self) -> None:
@@ -367,6 +372,23 @@ def _extract_runtime_handle(runtime: Optional[Runtime]) -> ctypes.c_void_p:
     return ctypes.c_void_p(int(raw))
 
 
+def _to_plain_json(value: Any, field_name: str) -> Any:
+    if value is None or isinstance(value, (bool, int, float, str)):
+        return value
+    if isinstance(value, os.PathLike):
+        return os.fspath(value)
+    if isinstance(value, Mapping):
+        out: dict[str, Any] = {}
+        for k, v in value.items():
+            if not isinstance(k, str):
+                raise InputError(f"{field_name} keys must be strings")
+            out[k] = _to_plain_json(v, f"{field_name}.{k}")
+        return out
+    if isinstance(value, (list, tuple)):
+        return [_to_plain_json(item, f"{field_name}[]") for item in value]
+    raise InputError(f"{field_name} contains unsupported type: {type(value).__name__}")
+
+
 def _build_request_payload(
     messages: Sequence[Mapping[str, Any]],
     *,
@@ -382,15 +404,22 @@ def _build_request_payload(
     thinking: bool = False,
     return_audio: bool = False,
     video_options: Optional[Mapping[str, Any]] = None,
+    tools: Optional[Sequence[Mapping[str, Any]]] = None,
+    tool_choice: Optional[str | Mapping[str, Any]] = None,
+    parallel_tool_calls: bool = True,
+    response_format: Optional[Mapping[str, Any]] = None,
 ) -> bytes:
     if not isinstance(messages, (list, tuple)):
         raise InputError("messages must be a non-empty list of message dicts")
     norm_msgs: list[dict[str, Any]] = []
     for m in messages:
         if not isinstance(m, Mapping):
-            norm_msgs.append(m)  # let native layer raise InputError
-            continue
+            raise InputError("each message must be a mapping")
         md = dict(m)
+        if "tool_calls" in md and md["tool_calls"] is not None:
+            if not isinstance(md["tool_calls"], (list, tuple)):
+                raise InputError("message.tool_calls must be a list or tuple")
+            md["tool_calls"] = _to_plain_json(md["tool_calls"], "message.tool_calls")
         content = md.get("content")
         if isinstance(content, (list, tuple)):
             norm_parts = []
@@ -432,7 +461,28 @@ def _build_request_payload(
         if not isinstance(video_options, Mapping):
             raise InputError("video_options must be a mapping or None")
         payload["video_options"] = dict(video_options)
-    return json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    if tools is not None:
+        if not isinstance(tools, (list, tuple)):
+            raise InputError("tools must be a list of tool definitions or None")
+        payload["tools"] = _to_plain_json(tools, "tools")
+    if tool_choice is not None:
+        if isinstance(tool_choice, str):
+            payload["tool_choice"] = tool_choice
+        elif isinstance(tool_choice, Mapping):
+            payload["tool_choice"] = _to_plain_json(tool_choice, "tool_choice")
+        else:
+            raise InputError("tool_choice must be a string, mapping, or None")
+    if not isinstance(parallel_tool_calls, bool):
+        raise InputError("parallel_tool_calls must be a boolean")
+    payload["parallel_tool_calls"] = parallel_tool_calls
+    if response_format is not None:
+        if not isinstance(response_format, Mapping):
+            raise InputError("response_format must be a mapping or None")
+        payload["response_format"] = _to_plain_json(response_format, "response_format")
+    try:
+        return json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    except (TypeError, ValueError) as exc:
+        raise InputError(f"invalid request parameter: {exc}") from exc
 
 
 class LanguageModel:
@@ -595,6 +645,9 @@ class LanguageModel:
         video_options: Optional[Mapping[str, Any]] = None,
         past_key_values: Optional[DynamicCache] = None,
         max_new_tokens: Optional[int] = None,
+        tools: Optional[Sequence[Mapping[str, Any]]] = None,
+        tool_choice: Optional[str | Mapping[str, Any]] = None,
+        parallel_tool_calls: bool = True,
     ) -> TokenCount:
         handle = self._require_open()
         cache_handle = ctypes.c_void_p(0)
@@ -608,6 +661,9 @@ class LanguageModel:
             thinking=thinking,
             return_audio=return_audio,
             video_options=video_options,
+            tools=tools,
+            tool_choice=tool_choice,
+            parallel_tool_calls=parallel_tool_calls,
         )
         lib = get_lib()
         out = ctypes.c_void_p()
@@ -643,6 +699,10 @@ class LanguageModel:
         return_audio: bool = False,
         video_options: Optional[Mapping[str, Any]] = None,
         past_key_values: Optional[DynamicCache] = None,
+        tools: Optional[Sequence[Mapping[str, Any]]] = None,
+        tool_choice: Optional[str | Mapping[str, Any]] = None,
+        parallel_tool_calls: bool = True,
+        response_format: Optional[Mapping[str, Any]] = None,
     ) -> GenerationResult:
         handle = self._require_open()
         cache_handle = ctypes.c_void_p(0)
@@ -664,6 +724,10 @@ class LanguageModel:
             thinking=thinking,
             return_audio=return_audio,
             video_options=video_options,
+            tools=tools,
+            tool_choice=tool_choice,
+            parallel_tool_calls=parallel_tool_calls,
+            response_format=response_format,
         )
         lib = get_lib()
         out = ctypes.c_void_p()
@@ -678,6 +742,7 @@ class LanguageModel:
             audio=None,
             finish_reason=data.get("finish_reason", "stop"),
             statistics=dict(data.get("statistics", {})),
+            tool_calls=list(data.get("tool_calls", [])),
         )
 
     def generate_stream(
@@ -697,6 +762,10 @@ class LanguageModel:
         return_audio: bool = False,
         video_options: Optional[Mapping[str, Any]] = None,
         past_key_values: Optional[DynamicCache] = None,
+        tools: Optional[Sequence[Mapping[str, Any]]] = None,
+        tool_choice: Optional[str | Mapping[str, Any]] = None,
+        parallel_tool_calls: bool = True,
+        response_format: Optional[Mapping[str, Any]] = None,
     ) -> _GenerationStream:
         handle = self._require_open()
         cache_handle = ctypes.c_void_p(0)
@@ -718,6 +787,10 @@ class LanguageModel:
             thinking=thinking,
             return_audio=return_audio,
             video_options=video_options,
+            tools=tools,
+            tool_choice=tool_choice,
+            parallel_tool_calls=parallel_tool_calls,
+            response_format=response_format,
         )
         lib = get_lib()
         out = ctypes.c_void_p()

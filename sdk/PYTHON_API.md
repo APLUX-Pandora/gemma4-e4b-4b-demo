@@ -9,13 +9,13 @@ from pandora_gemma4_e4b import LanguageModel
 
 with LanguageModel.from_pretrained("models") as model:
     result = model.generate(
-        [{"role": "user", "content": "Hello!"}],
+        [{"role": "user", "content": "Explain in two sentences why on-device NPU inference improves privacy and latency."}],
         do_sample=True,
         temperature=1.0,
         top_p=0.95,
         top_k=64,
     )
-    print(result.text)
+    print(result.text, result.finish_reason)
 ```
 
 ## API overview
@@ -27,9 +27,9 @@ with LanguageModel.from_pretrained("models") as model:
 | `max_concurrency` | property | `int` | Configured maximum concurrent requests |
 | `inspect_video` | `(path)` | `dict[str, Any]` | Probe local video metadata, ViT bucket, and per-frame tokens |
 | `preprocess_video` | `(path, *, video_options=None, include_frames=False)` | `VideoPreprocessResult` | Plan and decode video frames without running ViT or LM |
-| `count_tokens` | `(messages, *, thinking=False, return_audio=False, video_options=None, past_key_values=None, max_new_tokens=None)` | `TokenCount` | Measure prompt tokens and context fit |
-| `generate` | `(messages, *, max_new_tokens=None, do_sample=None, temperature=None, top_p=None, top_k=None, repetition_penalty=None, presence_penalty=None, frequency_penalty=None, seed=None, thinking=False, return_audio=False, video_options=None, past_key_values=None)` | `GenerationResult` | Run blocking text generation |
-| `generate_stream` | `(messages, *, ...)` | context manager of `GenerationUpdate` | Stream incremental text and thinking deltas |
+| `count_tokens` | `(messages, *, thinking=False, return_audio=False, video_options=None, past_key_values=None, max_new_tokens=None, tools=None, tool_choice=None, parallel_tool_calls=True)` | `TokenCount` | Measure prompt tokens (including tool declarations) and context fit |
+| `generate` | `(messages, *, max_new_tokens=None, do_sample=None, temperature=None, top_p=None, top_k=None, repetition_penalty=None, presence_penalty=None, frequency_penalty=None, seed=None, thinking=False, return_audio=False, video_options=None, past_key_values=None, tools=None, tool_choice=None, parallel_tool_calls=True, response_format=None)` | `GenerationResult` | Run blocking text generation (supports tool calling and structured output) |
+| `generate_stream` | `(messages, *, ...)` | context manager of `GenerationUpdate` | Stream incremental text, thinking, and tool call deltas |
 | `close` | `()` | `None` | Release the model; safe to call twice |
 | `DynamicCache` | `()` | `DynamicCache` | Cross-turn KV cache (`query`, `reset`, `save`, `load`, `rebuild`, `close`) |
 
@@ -41,7 +41,7 @@ See [Runtime](RUNTIME_API.md) for `Runtime`, `CpuOptions`, and `QnnOptions`.
 
 | Parameter | Type | Default | Range / unit | Meaning |
 | --- | --- | --- | --- | --- |
-| `messages` | `Sequence[Mapping]` | required | non-empty list | Chat messages (`system`, `user`, `assistant`) |
+| `messages` | `Sequence[Mapping]` | required | non-empty list | Chat messages (`system`, `user`, `assistant`, `tool`) |
 | `max_new_tokens` | `int \| None` | `None` | `>= 1` or `None` | Output token cap; `None` runs up to context window |
 | `do_sample` | `bool \| None` | `False` | bool | `False` uses greedy decoding; `True` enables sampling |
 | `temperature` | `float \| None` | `1.0` | `> 0` | Sampling temperature; requires `do_sample=True` |
@@ -55,8 +55,12 @@ See [Runtime](RUNTIME_API.md) for `Runtime`, `CpuOptions`, and `QnnOptions`.
 | `return_audio` | `bool` | `False` | `False` only | Audio output is unsupported; `True` raises `UnsupportedFeatureError` |
 | `video_options` | `Mapping[str, Any] \| None` | `None` | dict or `None` | Default video sampling options (`sampling`, `fps`, `max_frames`, `min_frames`, `start_s`, `end_s`) |
 | `past_key_values` | `DynamicCache \| None` | `None` | `DynamicCache` | Reuse KV cache across turns |
+| `tools` | `Sequence[Mapping] \| None` | `None` | OpenAI function tool list | Tool declarations rendered into the prompt; activates Gemma 4 native tool calling |
+| `tool_choice` | `str \| Mapping \| None` | `"auto"` | `"auto"`, `"none"`, `"required"`, or `{"type": "function", "function": {"name": "..."}}` | Controls whether and which tool the model may call |
+| `parallel_tool_calls` | `bool` | `True` | bool | Allow multiple tool calls in a single assistant turn |
+| `response_format` | `Mapping[str, Any] \| None` | `None` | `{"type": "text" \| "json_object" \| "json_schema", ...}` | Grammar-constrained output format (`json_schema` takes `{"type": "json_schema", "json_schema": {"name": ..., "schema": {...}}}`) |
 
-Recommended sampling presets:
+SDK defaults when sampling arguments are omitted are uniform greedy decoding (`do_sample=False`, `max_new_tokens=None`). Recommended sampling presets (recorded in `models.json` `recommended_generation`, sourced from `google/gemma-4-E4B-it` `generation_config.json` and `README.md`):
 - Non-thinking (`thinking=False`): `do_sample=True, temperature=1.0, top_p=0.95, top_k=64`
 - Thinking (`thinking=True`): `thinking=True, do_sample=True, temperature=1.0, top_p=0.95, top_k=64`
 
@@ -65,6 +69,7 @@ Default system prompt is `"You are a helpful assistant."` (`capabilities["defaul
 Multimodal `messages` schema: for `user` messages, `content` may be either a plain `str` or a non-empty ordered list of content part dicts:
 - Text part: `{"type": "text", "text": "..."}`
 - Image part: `{"type": "image", "image": "path/to/image.png"}` (accepts `str` or `pathlib.Path`; also accepts `path` key; supports PNG, JPEG, BMP, GIF)
+- Tool history: assistant turns may carry `tool_calls` (either flat `[{"id", "name", "arguments"}]` or OpenAI nested `[{"id", "type": "function", "function": {"name", "arguments"}}]`), followed by `{"role": "tool", "tool_call_id": ..., "name": ..., "content": "..."}` messages
 - Audio part: `{"type": "audio", "audio": "path/to/clip.wav"}` (accepts `str` or `pathlib.Path`; also accepts `path` key; supports WAV, FLAC, MP3 up to 30.0 s; clips over 30.0 s raise `InputError` and unsupported formats raise `UnsupportedFeatureError`)
 
 Media items are inserted in list order and work identically in `generate()`, `generate_stream()`, and `count_tokens()`.
@@ -100,8 +105,9 @@ When video input is used, `result.statistics` includes `video_preprocess_ms` (na
 | `text` | `str` | Final assistant reply text |
 | `thinking` | `str` | Reasoning text when `thinking=True`, else `""` |
 | `audio` | `None` | Always `None` (audio output is not supported) |
-| `finish_reason` | `str` | `"stop"`, `"length"`, or `"cancelled"` |
+| `finish_reason` | `str` | `"stop"`, `"tool_calls"`, `"length"`, or `"cancelled"` |
 | `statistics` | `dict[str, Any]` | Token counts and timing metrics |
+| `tool_calls` | `list[dict[str, Any]]` | Parsed tool calls in flat format `[{"id": str, "name": str, "arguments": str}]` (empty list if none) |
 
 ### `GenerationUpdate`
 
@@ -113,6 +119,7 @@ When video input is used, `result.statistics` includes `video_preprocess_ms` (na
 | `text` | `str` | Cumulative reply text so far |
 | `thinking` | `str` | Cumulative reasoning text so far |
 | `finish_reason` | `str \| None` | `None` while streaming; final reason on last update |
+| `tool_call_deltas` | `list[dict[str, Any]]` | Incremental tool call chunks `[{"index": int, "id": str, "name": str, "arguments": str}]` |
 
 ### `VideoPreprocessResult`
 
@@ -189,6 +196,7 @@ with LanguageModel.from_pretrained("models") as model:
 
 ## Advanced
 
+- **Tool calling and structured output**: `model.capabilities` reports `tools: True`, `parallel_tool_calls: True`, `tool_format: "gemma4"`, and `response_format: ["text", "json_object", "json_schema"]`. When `finish_reason == "tool_calls"` with a `DynamicCache`, the KV state is committed so the follow-up `role="tool"` turn reuses cached prefix tokens (`cached_tokens > 0`). See [07_tool_calling.py](../examples/python/07_tool_calling.py).
 - **Cross-turn KV cache and context control**: inspect `cache.query()` (`system_tokens`, `turn_tokens`, `remaining_tokens`), save/load snapshots with `cache.save(path)` / `DynamicCache.load(path, model)`, rebuild retained turns with `cache.rebuild(retain_from_turn=..., system=None)` (omitting `system` preserves the existing system prompt; passing a string replaces it), or clear KV immediately with `cache.reset()` and re-seed trimmed history on the next turn.
 - **Single-instance concurrency**: open with `max_concurrency > 1` to serve concurrent requests using isolated `DynamicCache` instances.
 - **Asynchronous initialization (`async_init`)**: `LanguageModel.from_pretrained(..., async_init=False)` accepts an optional boolean `async_init`. Setting `async_init=True` enables asynchronous context initialization in memory to speed up multi-shard model startup (single-shard or unsupported platforms automatically fall back to synchronous loading). Passing a non-boolean raises `InputError`. The active setting is reported in `model.capabilities["async_init"]`.

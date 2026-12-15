@@ -57,6 +57,12 @@ Failed generation calls leave the model handle usable for subsequent requests. C
 - `pandora_gemma4_e4b_free_bytes(buf)`: frees byte buffers returned by `pandora_gemma4_e4b_preprocess_video_json`.
 - `pandora_gemma4_e4b_model_count_tokens_json`, `pandora_gemma4_e4b_generate_json`, and `pandora_gemma4_e4b_stream_start_json` accept `"type": "video"` content items (`{"type": "video", "video": "<path>", "video_options": {...}}`) and top-level `"video_options"` (`sampling`, `fps`, `max_frames`, `min_frames`, `start_s`, `end_s`). Cross-mode keys return `PANDORA_GEMMA4_E4B_ERR_UNSUPPORTED`; invalid types or ranges return `PANDORA_GEMMA4_E4B_ERR_INVALID_ARGUMENT`. Generation statistics include `video_preprocess_ms` when video input is processed.
 
+### Tool calling and structured output
+
+- `pandora_gemma4_e4b_model_capabilities_json` reports `"tools": true`, `"parallel_tool_calls": true`, `"tool_format": "gemma4"`, and `"response_format": ["text", "json_object", "json_schema"]`.
+- `pandora_gemma4_e4b_generate_json`, `pandora_gemma4_e4b_stream_start_json`, and `pandora_gemma4_e4b_model_count_tokens_json` accept `"tools"`, `"tool_choice"` (`"auto"`, `"none"`, `"required"`, or `{"type":"function","function":{"name":"..."}}`), `"parallel_tool_calls"` (bool, default `true`), and `"response_format"` (a JSON object: `{"type":"text"}`, `{"type":"json_object"}`, or `{"type":"json_schema","json_schema":{"name":"...","schema":{...}}}`) in `request_json`. `messages` accepts `role: "tool"` (`tool_call_id`, `name`, `content`) and `assistant.tool_calls` (flat or OpenAI nested format).
+- Generation output JSON includes `"tool_calls": [{"id", "name", "arguments"}]` and `"finish_reason": "tool_calls"` when tools are invoked. Stream event JSON includes `"tool_call_deltas": [{"index", "id", "name", "arguments"}]`. `pandora_gemma4_e4b_model_count_tokens_json` accounts for tool declaration tokens in the prompt budget.
+
 ## Error codes
 
 | Code | Meaning | What the caller should do |
