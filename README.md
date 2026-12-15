@@ -94,7 +94,7 @@ Omitting sampling parameters defaults to greedy decoding. Recommended sampling p
 | Non-thinking (`thinking=False`) | `True` | `1.0` | `0.95` | `64` |
 | Thinking (`thinking=True`) | `True` | `1.0` | `0.95` | `64` |
 
-More in the [Python API](sdk/PYTHON_API.md) and [examples](examples/README.md).
+Asynchronous multi-shard initialization is enabled by default (`async_init=True`; pass `async_init=False` to disable). More in the [Python API](sdk/PYTHON_API.md) and [examples](examples/README.md).
 
 ## 5. OpenAI API
 

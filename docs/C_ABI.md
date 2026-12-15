@@ -33,7 +33,7 @@ Failed generation calls leave the model handle usable for subsequent requests. C
 | `pandora_gemma4_e4b_last_error` | Return thread-local last error message | `const char*` |
 | `pandora_gemma4_e4b_free_string` | Free a JSON string allocated by the library | `void` |
 | `pandora_gemma4_e4b_model_open` | Open a model directory with optional Runtime and concurrency limit | status code |
-| `pandora_gemma4_e4b_model_open_json` | Open a model directory with JSON options (`max_concurrency`, `async_init`) | status code |
+| `pandora_gemma4_e4b_model_open_json` | Open a model directory with JSON options (`max_concurrency`, default `1`; `async_init`, default `true`) | status code |
 | `pandora_gemma4_e4b_model_close` | Close and release a model handle | status code |
 | `pandora_gemma4_e4b_model_capabilities_json` | Query model capabilities as JSON | status code |
 | `pandora_gemma4_e4b_model_count_tokens_json` | Count prompt tokens and check context fit | status code |

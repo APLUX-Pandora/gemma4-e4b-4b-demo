@@ -10,4 +10,4 @@ This distribution includes:
 - Hugging Face tokenizers / tokenizers-cpp (Apache-2.0; see LICENSES/Apache-2.0.txt)
 - stb_image, Copyright (c) 2017 Sean Barrett (MIT / Public Domain; see LICENSES/MIT-stb-image.txt)
 - dr_libs (dr_wav, dr_flac, dr_mp3), David Reid (MIT-0 / Public Domain; statically linked; see LICENSES/dr_libs-LICENSE)
-- FFmpeg (libavformat, libavcodec, libswscale, libavutil), dynamically linked system libraries (LGPL-2.1-or-later)
+- FFmpeg 6.1.2 (libavutil.so.58, libswscale.so.7, libavcodec.so.60, libavformat.so.60), bundled pure-LGPL shared libraries loaded dynamically at runtime via dlopen() under sdk/lib/ffmpeg/ (LGPL-2.1-or-later; see LICENSES/LGPL-2.1.txt and sdk/lib/ffmpeg/NOTICE.txt)

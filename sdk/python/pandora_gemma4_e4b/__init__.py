@@ -507,7 +507,7 @@ class LanguageModel:
         *,
         runtime: Optional[Runtime] = None,
         max_concurrency: int = 1,
-        async_init: bool = False,
+        async_init: bool = True,
     ) -> LanguageModel:
         if isinstance(max_concurrency, bool) or not isinstance(max_concurrency, int) or max_concurrency <= 0:
             raise InputError("max_concurrency must be a positive integer")

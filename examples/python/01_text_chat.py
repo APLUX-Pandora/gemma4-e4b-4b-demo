@@ -1,4 +1,4 @@
-"""Streaming text chat with optional thinking mode (--thinking) and async init (--async-init)."""
+"""Streaming text chat with optional thinking mode (--thinking) and async init (default on; --no-async-init to disable)."""
 
 from __future__ import annotations
 
@@ -21,9 +21,17 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--async-init",
+        dest="async_init",
         action="store_true",
-        help="Enable asynchronous multi-shard model initialization (async_init=True).",
+        help="Enable asynchronous multi-shard model initialization (default: enabled).",
     )
+    parser.add_argument(
+        "--no-async-init",
+        dest="async_init",
+        action="store_false",
+        help="Disable asynchronous multi-shard model initialization (async_init=False).",
+    )
+    parser.set_defaults(async_init=True)
     parser.add_argument("--prompt", default=None, help="Custom user prompt.")
     return parser.parse_args()
 
@@ -34,11 +42,10 @@ def main() -> None:
 
     t0 = time.perf_counter()
     with LanguageModel.from_pretrained(MODEL_DIR, async_init=args.async_init) as model:
-        if args.async_init:
-            print(
-                f"Loaded in {time.perf_counter() - t0:.2f} s "
-                f"(async_init={model.capabilities.get('async_init')})"
-            )
+        print(
+            f"Loaded in {time.perf_counter() - t0:.2f} s "
+            f"(async_init={model.capabilities.get('async_init')})"
+        )
 
         messages = [{"role": "user", "content": prompt}]
         with model.generate_stream(

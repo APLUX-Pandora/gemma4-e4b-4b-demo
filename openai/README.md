@@ -75,7 +75,7 @@ Runnable: [05_multi_turn.py](examples/python/05_multi_turn.py) runs a full multi
 
 Open the printed `https://<device-ip>:7860/?token=…` address on your computer and accept the certificate warning once.
 The page supports text, image, audio, and video inputs (with built-in one-click examples for all four modalities), offline Markdown rendering, a thinking toggle, sampling controls (default recommended values `temperature=1.0, top_p=0.95, top_k=64`), a live context meter, and Reset Context (clears KV cache while preserving displayed chat history).
-`--max-tokens N` sets the longest reply on the page (default `0`, unlimited); `--max-concurrency N` sets single-instance concurrent capacity (default `1`, using `hot_slots=1` DDR cold-slot swapping); `--async-init` enables optional asynchronous model initialization.
+`--max-tokens N` sets the longest reply on the page (default `0`, unlimited); `--max-concurrency N` sets single-instance concurrent capacity (default `1`, using `hot_slots=1` DDR cold-slot swapping); asynchronous model initialization (`async_init=True`) is enabled by default and can be disabled with `--no-async-init` (`--async-init` is kept for compatibility).
 
 ## Call it from another machine
 

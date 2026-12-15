@@ -76,7 +76,7 @@ pandora_gemma4_e4b_status_t pandora_gemma4_e4b_model_open(
 
 /* Open a model from `model_dir` with JSON options.
  * `runtime` may be NULL to use the default SDK runtime.
- * `options_json` may be NULL or empty (defaults: {"max_concurrency": 1, "async_init": false}).
+ * `options_json` may be NULL or empty (defaults: {"max_concurrency": 1, "async_init": true}).
  * Supported keys: "max_concurrency" (positive int), "async_init" (bool).
  * On failure, `*out_model` is set to NULL. */
 pandora_gemma4_e4b_status_t pandora_gemma4_e4b_model_open_json(
